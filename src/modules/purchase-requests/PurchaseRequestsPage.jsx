@@ -8,7 +8,7 @@ import PurchaseRequestFilter from "./PurchaseRequestFilter";
 import PurchaseRequestTable from "./PurchaseRequestTable";
 
 import {
-  createCashbookTransaction,
+  deletePurchaseRequest,
   getPurchaseRequestDetail,
   getPurchaseRequestHistory,
   getPurchaseRequests,
@@ -44,6 +44,7 @@ const PurchaseRequestsPage = () => {
   });
   const [filter, setFilter] = useState(INITIAL_ACTIVE_FILTER);
 
+  const [historySort, setHistorySort] = useState("paid_at");
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPerPage, setHistoryPerPage] = useState(25);
   const [historyPageInfo, setHistoryPageInfo] = useState({
@@ -61,6 +62,7 @@ const PurchaseRequestsPage = () => {
   const [selectedPaymentRequest, setSelectedPaymentRequest] = useState(null);
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [exportLoading, setExportLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -92,6 +94,7 @@ const PurchaseRequestsPage = () => {
       if (isHistoryPaginated) {
         historyParams.page = historyPage;
         historyParams.per_page = historyPerPage;
+        if (historySort === "paid_at") historyParams.sort = "paid_at";
       }
 
       const result = await getPurchaseRequestHistory(historyParams);
@@ -129,7 +132,14 @@ const PurchaseRequestsPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [filter, viewMode, historyPage, historyPerPage, isHistoryPaginated]);
+  }, [
+    filter,
+    viewMode,
+    historyPage,
+    historyPerPage,
+    historySort,
+    isHistoryPaginated,
+  ]);
 
   useEffect(() => {
     loadData();
@@ -175,6 +185,17 @@ const PurchaseRequestsPage = () => {
           return sortConfig.direction === "asc" ? dateA - dateB : dateB - dateA;
         })
       : data;
+
+  // Halaman lama bisa melebihi hasil filter baru, jadi kembali ke halaman 1.
+  const handleFilterChange = useCallback((updater) => {
+    setFilter(updater);
+    setHistoryPage(1);
+  }, []);
+
+  const handleHistorySort = (key) => {
+    setHistorySort(key);
+    setHistoryPage(1);
+  };
 
   const handleSort = (key) => {
     setSortConfig((current) => ({
@@ -283,6 +304,48 @@ const PurchaseRequestsPage = () => {
     }
   };
 
+  const handleDelete = async (item) => {
+    const result = await notify.fire({
+      icon: "warning",
+      title: "Hapus Pengajuan?",
+      text: `Pengajuan ${item.request_number || ""} dari ${item.pegawai?.nama_lengkap || "-"} akan dihapus dan tidak dapat dikembalikan dari aplikasi.`,
+      showCancelButton: true,
+      confirmButtonText: "Hapus",
+      cancelButtonText: "Batal",
+    });
+
+    if (!result.isConfirmed) return;
+
+    try {
+      setDeleting(true);
+
+      await deletePurchaseRequest(item.id_request);
+
+      setOpenDetail(false);
+      setDetailData(null);
+
+      await loadData();
+
+      notify.fire({
+        icon: "success",
+        title: "Berhasil",
+        text: "Pengajuan berhasil dihapus.",
+        timer: 1500,
+        showConfirmButton: false,
+      });
+    } catch (error) {
+      notify.fire({
+        icon: "error",
+        title: "Gagal Menghapus",
+        text:
+          error.response?.data?.message ||
+          "Terjadi kesalahan saat menghapus pengajuan.",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const handlePaid = (item) => {
     if (item.status !== "APPROVED") return;
 
@@ -310,26 +373,18 @@ const PurchaseRequestsPage = () => {
 
       /* ==========================
        CREATE CASHBOOK TRANSACTION
+       + CHANGE REQUEST STATUS (APPROVED → PAID)
     ========================== */
 
-      await createCashbookTransaction({
+      await payPurchaseRequest(paymentData.id_request, {
         id_account: paymentData.id_account,
         id_category: paymentData.id_category,
-        id_request: paymentData.id_request,
         transaction_date: paymentData.transaction_date,
-        transaction_type: "OUT",
         amount: paymentData.amount,
         transaction_description: paymentData.transaction_description,
         reference_number: paymentData.reference_number,
         attachment_url: attachmentUrl,
       });
-
-      /* ==========================
-       CHANGE REQUEST STATUS
-       APPROVED → PAID
-    ========================== */
-
-      await payPurchaseRequest(paymentData.id_request);
 
       /* ==========================
        CLOSE MODAL
@@ -458,7 +513,7 @@ const PurchaseRequestsPage = () => {
 
         <PurchaseRequestFilter
           filter={filter}
-          setFilter={setFilter}
+          setFilter={handleFilterChange}
           onReset={handleResetFilter}
           viewMode={viewMode}
         />
@@ -468,8 +523,12 @@ const PurchaseRequestsPage = () => {
         <PurchaseRequestTable
           data={displayedData}
           loading={loading}
-          sortConfig={sortConfig}
-          onSort={handleSort}
+          sortConfig={
+            isHistoryPaginated
+              ? { key: historySort, direction: "desc" }
+              : sortConfig
+          }
+          onSort={isHistoryPaginated ? handleHistorySort : handleSort}
           onDetail={handleDetail}
           onPaid={handlePaid}
           viewMode={viewMode}
@@ -479,6 +538,7 @@ const PurchaseRequestsPage = () => {
               : 0
           }
           enableSort={viewMode === "ACTIVE"}
+          showPaidAt={isHistoryPaginated}
           selectedIds={selectedIds}
           onToggleSelect={handleToggleSelect}
           onToggleSelectAll={handleToggleSelectAll}
@@ -508,6 +568,8 @@ const PurchaseRequestsPage = () => {
         }}
         onAttachment={handleAttachment}
         onPaid={handlePaid}
+        onDelete={handleDelete}
+        deleting={deleting}
       />
 
       <PurchaseRequestPaymentModal

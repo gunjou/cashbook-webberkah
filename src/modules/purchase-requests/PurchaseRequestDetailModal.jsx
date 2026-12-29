@@ -9,6 +9,7 @@ import {
   Image,
   Landmark,
   MessageSquare,
+  Trash2,
   User,
   X,
 } from "lucide-react";
@@ -57,6 +58,8 @@ const sanitizeFileName = (value = "") =>
     .replace(/\s+/g, " ")
     .trim();
 
+const DELETABLE_STATUSES = ["REQUESTED", "REVIEWED", "APPROVED"];
+
 const PurchaseRequestDetailModal = ({
   open,
   data,
@@ -64,6 +67,8 @@ const PurchaseRequestDetailModal = ({
   onClose,
   onAttachment,
   onPaid,
+  onDelete,
+  deleting = false,
 }) => {
   const [actionLoading, setActionLoading] = useState(false);
   const [actionType, setActionType] = useState(null);
@@ -497,11 +502,23 @@ const PurchaseRequestDetailModal = ({
               </p>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                {DELETABLE_STATUSES.includes(data.status) && (
+                  <button
+                    type="button"
+                    onClick={() => onDelete?.(data)}
+                    disabled={actionLoading || deleting}
+                    className="flex items-center gap-2 rounded-full glass-button px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#c2000f] transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Trash2 size={16} />
+                    {deleting ? "Menghapus..." : "Hapus"}
+                  </button>
+                )}
+
                 {data?.status === "APPROVED" && (
                   <button
                     type="button"
                     onClick={handlePaid}
-                    disabled={actionLoading}
+                    disabled={actionLoading || deleting}
                     className="flex items-center gap-2 rounded-full glass-primary px-4 py-2.5 text-xs font-black uppercase tracking-wider transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <CheckCircle2 size={16} />

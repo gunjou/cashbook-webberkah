@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, CheckCircle2, Flag } from "lucide-react";
 import CurrencyText from "../../components/CurrencyText";
 import Loading from "../../components/Loading";
+import { formatTime } from "../../lib/date";
 import { PRIORITY_STYLE, STATUS_STYLE } from "../../utils/status";
 
 const getInitials = (name = "") =>
@@ -31,6 +32,7 @@ const PurchaseRequestTable = ({
   viewMode,
   startIndex = 0,
   enableSort = true,
+  showPaidAt = false,
   selectedIds = [],
   onToggleSelect,
   onToggleSelectAll,
@@ -99,7 +101,7 @@ const PurchaseRequestTable = ({
               </th>
 
               <th className="w-44 px-4 py-2 text-left">
-                {enableSort && (
+                {(enableSort || showPaidAt) && (
                   <button
                     type="button"
                     onClick={() => onSort?.("date")}
@@ -115,7 +117,7 @@ const PurchaseRequestTable = ({
                   </button>
                 )}
 
-                {!enableSort && (
+                {!enableSort && !showPaidAt && (
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
                     Pengajuan
                   </span>
@@ -155,6 +157,19 @@ const PurchaseRequestTable = ({
               <th className="w-36 px-4 py-2 text-right text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
                 Total
               </th>
+
+              {showPaidAt && (
+                <th className="w-32 px-4 py-2 text-left">
+                  <button
+                    type="button"
+                    onClick={() => onSort?.("paid_at")}
+                    className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-600 transition hover:text-primary-strong"
+                  >
+                    Dibayar
+                    {sortConfig?.key === "paid_at" && <ArrowDown size={13} />}
+                  </button>
+                </th>
+              )}
 
               <th className="w-32 px-4 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
                 Status
@@ -273,6 +288,23 @@ const PurchaseRequestTable = ({
                       <CurrencyText value={item.total_amount} />
                     </span>
                   </td>
+
+                  {showPaidAt && (
+                    <td
+                      onClick={() => onDetail?.(item.id_request)}
+                      className="cursor-pointer whitespace-nowrap px-4 py-2"
+                    >
+                      <p className="text-xs font-semibold text-primary-strong">
+                        {formatDate(item.paid_at?.slice(0, 10))}
+                      </p>
+
+                      {item.paid_at && (
+                        <p className="mt-1 text-[11px] text-neutral-600">
+                          {formatTime(item.paid_at)}
+                        </p>
+                      )}
+                    </td>
+                  )}
 
                   <td
                     onClick={() => onDetail?.(item.id_request)}

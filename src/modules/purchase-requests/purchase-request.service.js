@@ -47,20 +47,23 @@ export const getCashbookCategories = async () => {
 };
 
 /* ==========================
-   CASHBOOK TRANSACTION
+   PURCHASE REQUEST - PAID
 ========================== */
 
-export const createCashbookTransaction = async (payload) => {
-  const response = await api.post("/cashbook/transactions", payload);
+// Transaksi cashbook dan status PAID disimpan bersama oleh backend.
+export const payPurchaseRequest = async (idRequest, transaction) => {
+  const response = await api.post(`/purchase-requests/${idRequest}/paid`, {
+    transaction,
+  });
   return response.data;
 };
 
 /* ==========================
-   PURCHASE REQUEST - PAID
+   PURCHASE REQUEST - DELETE
 ========================== */
 
-export const payPurchaseRequest = async (idRequest) => {
-  const response = await api.post(`/purchase-requests/${idRequest}/paid`, {});
+export const deletePurchaseRequest = async (idRequest) => {
+  const response = await api.delete(`/purchase-requests/${idRequest}`);
   return response.data;
 };
 
